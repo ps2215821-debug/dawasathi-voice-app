@@ -92,7 +92,8 @@
       document.getElementById('mic-status').innerText = "सुन रहा हूँ... बोलिए (Listening...)";
     };
     recognition.onresult = (event) => {
-      const text = event.results.transcript;
+      const text = event.results.item(0).item(0).transcript;
+
       document.getElementById('user-speech').innerText = `आपने कहा: "${text}"`;
       processCommand(text.toLowerCase());
     };
