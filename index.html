@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>DawaSathi - Voice-First Health Companion</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif; }
+    body { margin: 0; background: #f0f7f4; color: #1b263b; display: flex; justify-content: center; padding: 20px; }
+    .app-container { width: 100%; max-width: 520px; background: #ffffff; border-radius: 24px; padding: 24px; box-shadow: 0 10px 30px rgba(0,0,0,0.08); }
+    header { text-align: center; border-bottom: 2px solid #e0fbfc; padding-bottom: 16px; margin-bottom: 20px; }
+    header h1 { margin: 0; font-size: 30px; color: #006d77; }
+    header p { margin: 6px 0 0; font-size: 18px; color: #415a77; }
+    .mic-section { text-align: center; background: #edf6f9; padding: 24px 16px; border-radius: 20px; margin-bottom: 20px; }
+    #mic-btn { width: 110px; height: 110px; border-radius: 50%; border: none; background: #006d77; color: white; font-size: 42px; cursor: pointer; box-shadow: 0 8px 20px rgba(0, 109, 119, 0.35); transition: transform 0.2s, background 0.2s; }
+    #mic-btn.listening { background: #e63946; animation: pulse 1.2s infinite; }
+    @keyframes pulse { 0% { transform: scale(1); } 50% { transform: scale(1.08); } 100% { transform: scale(1); } }
+    .mic-label { margin-top: 14px; font-size: 20px; font-weight: bold; color: #006d77; }
+    .transcript-box { margin-top: 12px; font-size: 18px; color: #333; min-height: 26px; font-style: italic; }
+    .assistant-reply { margin-top: 14px; background: #ffffff; border-left: 6px solid #006d77; padding: 14px; border-radius: 12px; font-size: 19px; font-weight: 600; text-align: left; color: #1d3557; }
+    .alert-banner { display: none; background: #d90429; color: white; padding: 16px; border-radius: 14px; font-size: 19px; font-weight: bold; margin-bottom: 18px; text-align: center; }
+    .quick-prompts { margin-bottom: 20px; }
+    .quick-prompts p { font-size: 16px; font-weight: bold; margin-bottom: 8px; color: #415a77; }
+    .chip-btn { background: #e0fbfc; border: 1px solid #83c5be; color: #006d77; padding: 10px 14px; margin: 4px; border-radius: 12px; font-size: 16px; cursor: pointer; font-weight: 600; }
+    .chip-btn:hover { background: #83c5be; color: #fff; }
+    .schedule h2 { font-size: 22px; margin-bottom: 12px; color: #1b263b; }
+    .med-card { display: flex; justify-content: space-between; align-items: center; background: #f8f9fa; border: 2px solid #dee2e6; padding: 16px; border-radius: 16px; margin-bottom: 12px; }
+    .med-info h3 { margin: 0; font-size: 20px; }
+    .med-info p { margin: 4px 0 0; font-size: 17px; color: #555; }
+    .badge { padding: 8px 14px; border-radius: 12px; font-size: 16px; font-weight: bold; }
+    .pending { background: #ffedd8; color: #d97706; }
+    .taken { background: #d8f3dc; color: #2d6a4f; }
+  </style>
+</head>
+<body>
+<div class="app-container">
+  <header>
+    <h1>🩺 DawaSathi (दवा साथी)</h1>
+    <p id="greeting">नमस्ते! आपकी सेहत का साथी</p>
+  </header>
+  <div id="alert-banner" class="alert-banner">
+    🚨 EMERGENCY ALERT SENT! परिवार के सदस्य (राहुल) को तुरंत सूचना भेज दी गई है।
+  </div>
+  <div class="mic-section">
+    <button id="mic-btn" onclick="startListening()">🎤</button>
+    <div class="mic-label" id="mic-status">बोलने के लिए माइक दबाएं (Tap to Speak)</div>
+    <div class="transcript-box" id="user-speech">आपकी बात यहाँ दिखेगी...</div>
+    <div class="assistant-reply" id="bot-reply">
+      नमस्ते! पूछें: "खाना खाने के बाद कौन सी गोली लेनी है?" या कहें "मैंने सुबह की दवा खा ली"
+    </div>
+  </div>
+  <div class="quick-prompts">
+    <p>डेमो के लिए बोलें या नीचे टैप करें (Voice Commands):</p>
+    <button class="chip-btn" onclick="processCommand('khane ke baad kaunsi goli leni hai')">🗣️ "खाने के बाद कौन सी गोली लेनी है?"</button>
+    <button class="chip-btn" onclick="processCommand('maine subah ki dawa kha li')">✅ "मैंने सुबह की दवा खा ली"</button>
+    <button class="chip-btn" onclick="processCommand('mujhe chakkar aa rahe hain')">🚨 "मुझे चक्कर आ रहे हैं"</button>
+  </div>
+  <div class="schedule">
+    <h2>📅 आज की दवाइयां (Today's Medicines)</h2>
+    <div class="med-card" id="med-morning">
+      <div class="med-info">
+        <h3>Metformin 500mg (शुगर)</h3>
+        <p>सुबह नाश्ते के बाद · 1 गोली</p>
+      </div>
+      <span class="badge pending" id="status-morning">बाकी है (Pending)</span>
+    </div>
+    <div class="med-card" id="med-afternoon">
+      <div class="med-info">
+        <h3>Telmisartan 40mg (BP)</h3>
+        <p>दोपहर खाने के बाद · 1 गोली</p>
+      </div>
+      <span class="badge pending" id="status-afternoon">बाकी है (Pending)</span>
+    </div>
+    <div class="med-card" id="med-night">
+      <div class="med-info">
+        <h3>Atorvastatin 10mg</h3>
+        <p>रात को सोने से पहले · 1 गोली</p>
+      </div>
+      <span class="badge pending" id="status-night">बाकी है (Pending)</span>
+    </div>
+  </div>
+</div>
+<script>
+  const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let recognition;
+  if (SpeechRecognition) {
+    recognition = new SpeechRecognition();
+    recognition.lang = 'hi-IN';
+    recognition.interimResults = false;
+    recognition.onstart = () => {
+      document.getElementById('mic-btn').classList.add('listening');
+      document.getElementById('mic-status').innerText = "सुन रहा हूँ... बोलिए (Listening...)";
+    };
+    recognition.onresult = (event) => {
+      const text = event.results.transcript;
+      document.getElementById('user-speech').innerText = `आपने कहा: "${text}"`;
+      processCommand(text.toLowerCase());
+    };
+    recognition.onerror = () => {
+      document.getElementById('mic-status').innerText = "आवाज़ साफ़ नहीं आई, फिर से दबाएं";
+    };
+    recognition.onend = () => {
+      document.getElementById('mic-btn').classList.remove('listening');
+      document.getElementById('mic-status').innerText = "बोलने के लिए माइक दबाएं (Tap to Speak)";
+    };
+  }
+  function startListening() {
+    if (!recognition) {
+      alert("कृपया Google Chrome इस्तेमाल करें या नीचे दिए गए बटन दबाएं।");
+      return;
+    }
+    recognition.start();
+  }
+  function speakText(message) {
+    document.getElementById('bot-reply').innerText = message;
+    if ('speechSynthesis' in window) {
+      window.speechSynthesis.cancel();
+      const speech = new SpeechSynthesisUtterance(message);
+      speech.lang = 'hi-IN';
+      speech.rate = 0.95;
+      window.speechSynthesis.speak(speech);
+    }
+  }
+  function processCommand(cmd) {
+    document.getElementById('user-speech').innerText = `कमांड: "${cmd}"`;
+    if (cmd.includes('kaunsi') || cmd.includes('goli') || cmd.includes('khane') || cmd.includes('medicine') || cmd.includes('कौन') || cmd.includes('गोली')) {
+      speakText("आपको दोपहर के खाने के बाद बीपी की एक गोली Telmisartan 40mg लेनी है।");
+    } else if (cmd.includes('subah') || cmd.includes('kha li') || cmd.includes('taken') || cmd.includes('सुबह') || cmd.includes('खा ली')) {
+      const badge = document.getElementById('status-morning');
+      badge.innerText = "ले ली गई (Taken ✓)";
+      badge.className = "badge taken";
+      speakText("बहुत बढ़िया! मैंने आपकी सुबह की शुगर की दवा Metformin को Taken मार्क कर दिया है।");
+    } else if (cmd.includes('chakkar') || cmd.includes('dard') || cmd.includes('tabiyat') || cmd.includes('चक्कर') || cmd.includes('दर्द') || cmd.includes('emergency')) {
+      document.getElementById('alert-banner').style.display = "block";
+      speakText("घबराएं नहीं, आराम से बैठ जाएं। मैंने आपके बेटे राहुल को तुरंत इमरजेंसी अलर्ट भेज दिया है।");
+    } else {
+      speakText("मैंने आपकी बात नोट कर ली है। आप पूछ सकते हैं: 'खाने के बाद कौन सी गोली लेनी है?' या 'मैंने सुबह की दवा खा ली'।");
+    }
+  }
+</script>
+</body>
+</html>
